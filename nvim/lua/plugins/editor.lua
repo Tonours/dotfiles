@@ -10,29 +10,7 @@ return {
   {
     "lewis6991/gitsigns.nvim",
     version = "eb60cc7b94c4",
-    -- Defer loading to not block file opening
     event = "VeryLazy",
-    init = function()
-      -- Schedule gitsigns attach after buffer is fully loaded
-      vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
-        group = vim.api.nvim_create_augroup("etabli_gitsigns_lazy", { clear = true }),
-        callback = function(args)
-          -- Skip if not a file or special buffer
-          if vim.bo[args.buf].buftype ~= "" or not vim.bo[args.buf].buflisted then
-            return
-          end
-          -- Defer gitsigns attach by 200ms to prioritize editing responsiveness
-          vim.defer_fn(function()
-            if vim.api.nvim_buf_is_valid(args.buf) then
-              local ok, gitsigns = pcall(require, "gitsigns")
-              if ok then
-                gitsigns.attach(args.buf)
-              end
-            end
-          end, 200)
-        end,
-      })
-    end,
     opts = {
       current_line_blame = true,
       current_line_blame_opts = {
