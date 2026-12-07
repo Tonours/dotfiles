@@ -39,7 +39,7 @@ return {
 
       local function missing_parsers(parsers)
         return vim.tbl_filter(function(parser)
-          return #vim.api.nvim_get_runtime_file("parser/" .. parser .. ".so", false) == 0
+          return install_pending[parser] or #vim.api.nvim_get_runtime_file("parser/" .. parser .. ".so", false) == 0
         end, parsers)
       end
 
