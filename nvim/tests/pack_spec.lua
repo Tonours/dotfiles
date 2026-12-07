@@ -25,6 +25,8 @@ local fixtures = {
     { "acme/solo", version = "v1.0.0", event = "InsertEnter" },
     { "acme/solo", version = "v9.9.9", event = "BufEnter" },
     { "acme/first", event = "VeryLazy" },
+    { "acme/combo", keys = { { "zc", function() end } }, dependencies = { "acme/depa" } },
+    { "acme/combo", dependencies = { "acme/depb" } },
   },
   ["plugins.editor"] = {
     { "acme/keyed", keys = { { "zq", function() presses = presses + 1 end, desc = "fake" } } },
@@ -120,6 +122,9 @@ install("tsitter", record_load("tsitter"))
 install("render", record_load("render"))
 install("cmdbuild", "vim.api.nvim_create_user_command('FakeBuild', function() vim.g.fakebuild = (vim.g.fakebuild or 0) + 1 end, {})")
 install("keyed")
+install("combo", record_load("combo"))
+install("depa", record_load("depa"))
+install("depb", record_load("depb"))
 install("solo")
 install("first", "vim.g.first_loaded = 1")
 install("flaky", table.concat({
@@ -182,6 +187,12 @@ t.describe("registration merge", function()
     t.assert_eq(added_spec("solo").version, "v1.0.0", "version")
     t.assert_eq(has_autocmd("etabli_pack_solo", "InsertEnter"), true, "first event")
     t.assert_eq(has_autocmd("etabli_pack_solo", "BufEnter"), false, "second event ignored")
+  end)
+
+  t.it("dependencies of two full specs accumulate and load first", function()
+    vim.g.load_order = ""
+    vim.fn.maparg("zc", "n", false, true).callback()
+    t.assert_eq(vim.g.load_order, "depa,depb,combo,", "load order")
   end)
 
   t.it("dependencies load before the plugin that needs them", function()
