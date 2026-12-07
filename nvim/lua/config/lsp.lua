@@ -120,6 +120,24 @@ function M.server_command(name)
   return server_commands[name]
 end
 
+local prettier_configs = {
+  [".prettierrc"] = true,
+  [".prettierrc.json"] = true,
+  [".prettierrc.json5"] = true,
+  [".prettierrc.yml"] = true,
+  [".prettierrc.yaml"] = true,
+  [".prettierrc.toml"] = true,
+  [".prettierrc.js"] = true,
+  [".prettierrc.cjs"] = true,
+  [".prettierrc.mjs"] = true,
+  ["prettier.config.js"] = true,
+  ["prettier.config.cjs"] = true,
+  ["prettier.config.mjs"] = true,
+  ["prettier.config.ts"] = true,
+  ["prettier.config.cts"] = true,
+  ["prettier.config.mts"] = true,
+}
+
 local function manifest_has_prettier(path)
   local manifest = read_json(path)
   if not manifest then
@@ -146,7 +164,7 @@ function M.uses_prettier(path)
     if name == "package.json" then
       return manifest_has_prettier(vim.fs.joinpath(dir, name))
     end
-    return name:match("^%.prettierrc") ~= nil or name:match("^prettier%.config%.") ~= nil
+    return prettier_configs[name] == true
   end, { upward = true, path = vim.fs.dirname(path), limit = 1 }) > 0
 end
 
