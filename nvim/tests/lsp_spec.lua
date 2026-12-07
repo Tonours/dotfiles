@@ -112,6 +112,11 @@ t.describe("prettier detection", function()
     t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(cfg, "a.ts")), true, "prettier.config")
   end)
 
+  t.it("ignores files that only look like a prettier config", function()
+    local bak = project("bak", { [".prettierrc.bak"] = "{}", ["prettier.config.old"] = "" })
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(bak, "a.ts")), false, "backup names")
+  end)
+
   t.it("skips invalid, null and scalar manifests", function()
     local dir = project("bad", {
       ["package.json"] = vim.json.encode({ dependencies = { prettier = "^3" } }),
