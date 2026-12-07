@@ -1,36 +1,25 @@
 local M = {}
 
-local plugin_name = "telescope.nvim"
-local loaded = false
-local load_attempted = false
+local excluded_dirs = { ".git", "node_modules", "dist", "coverage", ".cache", "build", "out" }
 
-function M.load()
-  if loaded or package.loaded.telescope then
-    loaded = true
-    return true
+function M.find_command()
+  local command = { "fd", "--type", "f", "--strip-cwd-prefix" }
+  for _, dir in ipairs(excluded_dirs) do
+    vim.list_extend(command, { "--exclude", dir })
   end
+  return command
+end
 
-  if not load_attempted then
-    load_attempted = true
-    require("config.pack").load(plugin_name)
+function M.grep_globs()
+  local globs = {}
+  for _, dir in ipairs(excluded_dirs) do
+    vim.list_extend(globs, { "-g", "!" .. dir })
   end
-
-  local ok = pcall(require, "telescope")
-  loaded = ok
-  return ok
+  return globs
 end
 
 function M.require(module)
-  if not M.load() then
-    return nil
-  end
-
-  local ok, loaded = pcall(require, module)
-  if not ok then
-    return nil
-  end
-
-  return loaded
+  return require("config.pack").require("nvim-telescope/telescope.nvim", module)
 end
 
 return M

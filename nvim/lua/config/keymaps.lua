@@ -86,44 +86,8 @@ local function map_editor_aliases(lhs_list, rhs, desc)
 end
 
 local quick_open = telescope_cmd("find_files")
-local quick_open_hidden = telescope_cmd("find_files", {
-  hidden = true,
-  find_command = {
-    "fd",
-    "--type",
-    "f",
-    "--hidden",
-    "--strip-cwd-prefix",
-    "--exclude",
-    ".git",
-    "--exclude",
-    "node_modules",
-    "--exclude",
-    "dist",
-    "--exclude",
-    "coverage",
-    "--exclude",
-    ".cache",
-    "--exclude",
-    "build",
-    "--exclude",
-    "out",
-  },
-})
-local live_grep_hidden = telescope_cmd("live_grep", {
-  additional_args = function()
-    return {
-      "--hidden",
-      "-g", "!.git",
-      "-g", "!node_modules",
-      "-g", "!dist",
-      "-g", "!coverage",
-      "-g", "!.cache",
-      "-g", "!build",
-      "-g", "!out",
-    }
-  end,
-})
+local quick_open_hidden = telescope_cmd("find_files", { hidden = true })
+local live_grep_hidden = telescope_cmd("live_grep", { additional_args = { "--hidden" } })
 
 vim.api.nvim_create_user_command("CommandPalette", open_command_palette, {
   desc = "Open command palette",

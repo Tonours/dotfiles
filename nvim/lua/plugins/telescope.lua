@@ -15,37 +15,7 @@ return {
     opts = function()
       local actions = require("telescope.actions")
       local action_state = require("telescope.actions.state")
-      local file_find_command = {
-        "fd",
-        "--type",
-        "f",
-        "--strip-cwd-prefix",
-        "--exclude",
-        ".git",
-        "--exclude",
-        "node_modules",
-        "--exclude",
-        "dist",
-        "--exclude",
-        "coverage",
-        "--exclude",
-        ".cache",
-        "--exclude",
-        "build",
-        "--exclude",
-        "out",
-      }
-      local hidden_file_find_command = vim.deepcopy(file_find_command)
-      table.insert(hidden_file_find_command, 4, "--hidden")
-      local grep_globs = {
-        "-g", "!.git",
-        "-g", "!node_modules",
-        "-g", "!dist",
-        "-g", "!coverage",
-        "-g", "!.cache",
-        "-g", "!build",
-        "-g", "!out",
-      }
+      local exclusions = require("config.telescope")
 
       local function picker_started_in_terminal(prompt_bufnr)
         local picker = action_state.get_current_picker(prompt_bufnr)
@@ -122,10 +92,8 @@ return {
             "--line-number",
             "--column",
             "--smart-case",
-            unpack(grep_globs),
+            unpack(exclusions.grep_globs()),
           },
-          -- Speed up file finding by excluding heavy directories up front.
-          find_command = file_find_command,
         },
         pickers = {
           buffers = {
@@ -139,7 +107,7 @@ return {
           },
           find_files = {
             attach_mappings = open_in_tab_from_terminal,
-            find_command = file_find_command,
+            find_command = exclusions.find_command(),
             previewer = false,
             prompt_title = "Files",
           },
