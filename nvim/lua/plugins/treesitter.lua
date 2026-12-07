@@ -1,23 +1,20 @@
 local parser_by_filetype = {
-  astro = { "astro" },
+  astro = { "astro", "css", "scss", "typescript", "javascript" },
   bash = { "bash" },
   css = { "css" },
   graphql = { "graphql" },
-  hbs = { "glimmer" },
-  handlebars = { "glimmer" },
-  html = { "html" },
-  ["html.handlebars"] = { "glimmer" },
+  html = { "html", "css", "javascript" },
   javascript = { "javascript" },
   javascriptreact = { "tsx" },
-  ["javascript.glimmer"] = { "glimmer" },
+  ["javascript.glimmer"] = { "glimmer_javascript", "glimmer" },
   json = { "json" },
   lua = { "lua" },
-  markdown = { "markdown", "markdown_inline" },
-  php = { "php" },
+  markdown = { "markdown", "markdown_inline", "html" },
+  php = { "php", "html", "css", "javascript" },
   scss = { "scss" },
   typescript = { "typescript" },
   typescriptreact = { "tsx" },
-  ["typescript.glimmer"] = { "glimmer" },
+  ["typescript.glimmer"] = { "glimmer_typescript", "glimmer" },
   yaml = { "yaml" },
 }
 
@@ -25,8 +22,7 @@ return {
   {
     "nvim-treesitter/nvim-treesitter",
     version = "4916d6592ede",
-    event = { "BufReadPre", "BufNewFile" },
-    cmd = { "TSUpdate", "TSInstall", "TSLog", "TSUninstall" },
+    lazy = false,
     build = ":TSUpdate",
     init = function()
       vim.filetype.add({
@@ -40,8 +36,6 @@ return {
       local treesitter = require("nvim-treesitter")
       local install_pending = {}
       local waiting_buffers = {}
-
-      vim.treesitter.language.register("glimmer", { "hbs", "handlebars", "html.handlebars" })
 
       local function missing_parsers(parsers)
         local installed = {}
@@ -64,7 +58,10 @@ return {
 
       local function restart_waiting_buffers()
         for bufnr, parsers in pairs(waiting_buffers) do
-          if not vim.api.nvim_buf_is_valid(bufnr) then
+          if
+            not vim.api.nvim_buf_is_loaded(bufnr)
+            or parser_by_filetype[vim.bo[bufnr].filetype] ~= parsers
+          then
             waiting_buffers[bufnr] = nil
           elseif #missing_parsers(parsers) == 0 then
             waiting_buffers[bufnr] = nil
@@ -124,10 +121,16 @@ return {
         pattern = vim.tbl_keys(parser_by_filetype),
         callback = function(args)
           local parsers = parser_by_filetype[vim.bo[args.buf].filetype]
-          if not parsers or vim.b[args.buf].large_file or start_treesitter(args.buf, parsers[1]) then
+          if not parsers or vim.b[args.buf].large_file then
             return
           end
 
+          if #missing_parsers(parsers) == 0 then
+            start_treesitter(args.buf, parsers[1])
+            return
+          end
+
+          vim.treesitter.stop(args.buf)
           install_missing_parsers(parsers, args.buf)
         end,
       })

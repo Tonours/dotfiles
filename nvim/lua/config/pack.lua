@@ -36,87 +36,103 @@ local function plugin_name(short)
   return short:match("([^/]+)$")
 end
 
-local function normalize(entry, parent_lazy)
+local function as_list(value)
+  return type(value) == "string" and { value } or value
+end
+
+local function normalize(entry)
   if type(entry) == "string" then
     entry = { entry }
   end
 
-  local short = entry[1]
-  local name = entry.name or plugin_name(short)
-  if registry[name] then
-    return registry[name]
+  local name = entry.name or plugin_name(entry[1])
+  local spec = registry[name]
+  if not spec then
+    spec = { deps = {}, loaded = false, name = name, src = "https://github.com/" .. entry[1] }
+    registry[name] = spec
+    table.insert(order, spec)
   end
 
-  local spec = {
+  local fields = {
     build = entry.build,
+    cmd = as_list(entry.cmd),
     config = entry.config,
-    deps = {},
+    event = as_list(entry.event),
+    ft = as_list(entry.ft),
     init = entry.init,
-    lazy = entry.lazy,
-    loaded = false,
-    name = name,
-    opts = entry.opts,
-    src = "https://github.com/" .. short,
-    version = entry.branch or entry.version,
-    cmd = type(entry.cmd) == "string" and { entry.cmd } or entry.cmd,
-    event = type(entry.event) == "string" and { entry.event } or entry.event,
-    ft = type(entry.ft) == "string" and { entry.ft } or entry.ft,
     keys = entry.keys,
+    lazy = entry.lazy,
+    opts = entry.opts,
     priority = entry.priority,
+    version = entry.branch or entry.version,
   }
-  registry[name] = spec
-  table.insert(order, spec)
+  for key, value in pairs(fields) do
+    if spec[key] == nil then
+      spec[key] = value
+    end
+  end
 
   for _, dep in ipairs(entry.dependencies or {}) do
-    local dep_spec = normalize(dep, true)
-    table.insert(spec.deps, dep_spec.name)
+    local dep_name = normalize(dep).name
+    if not vim.tbl_contains(spec.deps, dep_name) then
+      table.insert(spec.deps, dep_name)
+    end
   end
 
   return spec
 end
 
-local function run_build(spec)
-  if spec.build ~= "make" then
-    return
-  end
-
-  local dir = vim.fs.joinpath(vim.fn.stdpath("data"), "site", "pack", "core", "opt", spec.name)
-  if vim.uv.fs_stat(vim.fs.joinpath(dir, "build", "libfzf.so")) then
-    return
-  end
-
-  vim.system({ "make" }, { cwd = dir }, function(result)
-    if result.code ~= 0 then
-      vim.schedule(function()
-        vim.notify(spec.name .. " build failed: " .. (result.stderr or ""), vim.log.levels.WARN)
-      end)
-    end
+local function run_make(spec, dir)
+  local ok, result = pcall(function()
+    return vim.system({ "make" }, { cwd = dir }):wait()
   end)
+  if not ok or result.code ~= 0 then
+    local detail = ok and (result.stderr or "") or tostring(result)
+    vim.notify(spec.name .. " build failed: " .. detail, vim.log.levels.WARN)
+  end
 end
 
-function M.load(name)
-  local spec = registry[name]
-  if not spec then
-    return false
+local function rebuild_missing_artifact(spec, dir)
+  if spec.build == "make" and not vim.uv.fs_stat(vim.fs.joinpath(dir, "build", "libfzf.so")) then
+    run_make(spec, dir)
   end
-  if spec.loaded then
-    return true
-  end
-  spec.loaded = true
+end
 
+local load_depth = 0
+
+local function source_after_plugin_scripts(spec)
   for _, dep in ipairs(spec.deps) do
-    M.load(dep)
+    source_after_plugin_scripts(registry[dep])
+  end
+  if not spec.after_dir then
+    return
   end
 
-  local ok = pcall(vim.cmd.packadd, spec.name)
-  if not ok then
-    spec.loaded = false
-    vim.notify(spec.name .. " is not installed. Restart Neovim to install plugins.", vim.log.levels.WARN)
-    return false
+  local dir = spec.after_dir
+  spec.after_dir = nil
+  for _, path in ipairs(vim.fn.glob(dir .. "/after/plugin/**/*.{vim,lua}", false, true)) do
+    local ok, err = pcall(vim.cmd.source, { path, magic = { file = false } })
+    if not ok then
+      vim.notify(path .. ": " .. tostring(err), vim.log.levels.WARN)
+    end
+  end
+end
+
+local function on_pack_changed(event)
+  local spec = registry[event.data.spec.name]
+  local kind = event.data.kind
+  if not spec or type(spec.build) ~= "string" or (kind ~= "install" and kind ~= "update") then
+    return
   end
 
-  run_build(spec)
+  if spec.build == "make" then
+    run_make(spec, event.data.path)
+  elseif kind == "update" and spec.build:sub(1, 1) == ":" and M.load(spec.name) then
+    vim.cmd(spec.build:sub(2))
+  end
+end
 
+local function setup_plugin(spec)
   local opts = spec.opts
   if type(opts) == "function" then
     opts = opts(spec, {})
@@ -130,7 +146,56 @@ function M.load(name)
       require(module).setup(opts)
     end
   end
+end
 
+local function load_spec(spec)
+  for _, dep in ipairs(spec.deps) do
+    M.load(dep)
+  end
+
+  if not spec.added then
+    if not pcall(vim.cmd.packadd, spec.name) then
+      return false, "is not installed. Restart Neovim to install plugins."
+    end
+    spec.added = true
+    local dir = vim.fn.globpath(vim.o.packpath, "pack/*/opt/" .. spec.name, false, true)[1]
+    if vim.v.vim_did_init == 1 then
+      spec.after_dir = dir
+    end
+    rebuild_missing_artifact(spec, dir)
+  end
+
+  local ok, err = xpcall(setup_plugin, debug.traceback, spec)
+  if not ok then
+    return false, "setup failed: " .. tostring(err)
+  end
+
+  return true
+end
+
+function M.load(name)
+  local spec = registry[name]
+  if not spec then
+    return false
+  end
+  if spec.loaded or spec.loading then
+    return true
+  end
+
+  spec.loading = true
+  load_depth = load_depth + 1
+  local ok, reason = load_spec(spec)
+  load_depth = load_depth - 1
+  spec.loading = false
+  if not ok then
+    vim.notify(spec.name .. " " .. reason, vim.log.levels.WARN)
+    return false
+  end
+
+  spec.loaded = true
+  if load_depth == 0 then
+    source_after_plugin_scripts(spec)
+  end
   return true
 end
 
@@ -154,7 +219,12 @@ local function on_cmd(spec)
       for _, stub in ipairs(spec.cmd) do
         pcall(vim.api.nvim_del_user_command, stub)
       end
-      M.load(spec.name)
+      if not M.load(spec.name) then
+        if not spec.added then
+          on_cmd(spec)
+        end
+        return
+      end
       vim.cmd(string.format("%s%s %s", cmd, cmd_opts.bang and "!" or "", cmd_opts.args))
     end, { bang = true, complete = "file", nargs = "*" })
   end
@@ -204,9 +274,7 @@ end
 local function on_keys(spec)
   for _, key in ipairs(spec.keys or {}) do
     vim.keymap.set(key.mode or "n", key[1], function()
-      pcall(vim.keymap.del, key.mode or "n", key[1])
-      M.load(spec.name)
-      if type(key[2]) == "function" then
+      if M.load(spec.name) and type(key[2]) == "function" then
         key[2]()
       end
     end, { desc = key.desc, silent = true })
@@ -224,19 +292,19 @@ function M.setup()
     end
   end
 
-  local opt_root = vim.fs.joinpath(vim.fn.stdpath("data"), "site", "pack", "core", "opt")
-  local missing = {}
-  for _, spec in ipairs(order) do
-    if not vim.uv.fs_stat(vim.fs.joinpath(opt_root, spec.name)) then
-      table.insert(missing, {
-        src = spec.src,
-        version = spec.version,
-        name = spec.name,
-      })
-    end
-  end
-  if #missing > 0 then
-    vim.pack.add(missing, { load = false })
+  vim.api.nvim_create_autocmd("PackChanged", {
+    group = vim.api.nvim_create_augroup("etabli_pack_build", { clear = true }),
+    callback = on_pack_changed,
+  })
+
+  local pack_specs = vim.tbl_map(function(spec)
+    return { src = spec.src, version = spec.version, name = spec.name }
+  end, order)
+  local ok, err = pcall(vim.pack.add, pack_specs, { load = function() end })
+  if not ok then
+    vim.schedule(function()
+      vim.notify(tostring(err), vim.log.levels.ERROR)
+    end)
   end
 
   for _, spec in ipairs(order) do
@@ -249,7 +317,6 @@ function M.setup()
     on_keys(spec)
   end
 
-  -- Only plugins with lazy == false load at startup (colorscheme).
   for _, spec in ipairs(order) do
     if spec.lazy == false then
       M.load(spec.name)

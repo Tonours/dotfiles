@@ -1,6 +1,5 @@
 #!/usr/bin/env nvim
 --- Integration tests for ember cursor parsing
---- Run: nvim --headless --cmd "set rtp+=~/work/etabli/nvim" -l ~/work/etabli/nvim/tests/ember_cursor_spec.lua
 
 local definition = require("config.ember.definition")
 local t = require("tests.helpers")

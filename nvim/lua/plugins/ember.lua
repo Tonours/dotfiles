@@ -13,12 +13,19 @@ return {
     "joukevandermaas/vim-ember-hbs",
     ft = { "handlebars", "html.handlebars" },
     config = function()
+      local filetypes = { "handlebars", "html.handlebars" }
       vim.api.nvim_create_autocmd("FileType", {
-        pattern = { "handlebars", "html.handlebars" },
+        pattern = filetypes,
         callback = function(args)
           enable_handlebars_syntax(args.buf)
         end,
       })
+
+      for _, bufnr in ipairs(vim.api.nvim_list_bufs()) do
+        if vim.api.nvim_buf_is_loaded(bufnr) and vim.tbl_contains(filetypes, vim.bo[bufnr].filetype) then
+          enable_handlebars_syntax(bufnr)
+        end
+      end
     end,
   },
 }
