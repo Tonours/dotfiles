@@ -22,9 +22,47 @@ local server_commands = {
   jsonls = "vscode-json-language-server",
   lua_ls = "lua-language-server",
   tailwindcss = "tailwindcss-language-server",
-  ts_ls = "typescript-language-server",
   yamlls = "yaml-language-server",
 }
+
+local function typescript_major(tsc)
+  local real = vim.uv.fs_realpath(tsc)
+  if not real then
+    return nil
+  end
+
+  local manifest_path = vim.fs.joinpath(vim.fs.dirname(vim.fs.dirname(real)), "package.json")
+  local ok_read, lines = pcall(vim.fn.readfile, manifest_path)
+  if not ok_read then
+    return nil
+  end
+
+  local ok_decode, manifest = pcall(vim.json.decode, table.concat(lines, "\n"), { luanil = { object = true } })
+  if not ok_decode or type(manifest) ~= "table" or manifest.name ~= "typescript" or type(manifest.version) ~= "string" then
+    return nil
+  end
+
+  return tonumber(manifest.version:match("^(%d+)%."))
+end
+
+function M.ts_command()
+  local tsrs = vim.fn.exepath("tsrs")
+  if tsrs ~= "" then
+    return tsrs
+  end
+
+  local tsc = vim.fn.exepath("tsc")
+  if tsc == "" then
+    return nil, "tsrs and tsc missing (npm i -g typescript@7)"
+  end
+
+  local major = typescript_major(tsc)
+  if major and major < 7 then
+    return nil, string.format("%s is TypeScript %d, the server needs 7+ (npm i -g typescript@7)", tsc, major)
+  end
+
+  return tsc
+end
 
 local function has_glint_dependency(package_json)
   local ok_read, lines = pcall(vim.fn.readfile, package_json)
@@ -82,8 +120,12 @@ function M.server_command(name)
 end
 
 function M.server_is_available(name)
+  if name == "tsgo" then
+    return M.ts_command() ~= nil
+  end
+
   local command = server_commands[name]
-  return command == nil or vim.fn.executable(command) == 1
+  return command ~= nil and vim.fn.executable(command) == 1
 end
 
 function M.capabilities()
@@ -134,22 +176,8 @@ function M.servers()
     tailwindcss = {
       filetypes = { "astro", "css", "html", "javascript", "javascriptreact", "scss", "typescript", "typescriptreact" },
     },
-    ts_ls = {
-      -- Performance settings for TypeScript
-      settings = {
-        typescript = {
-          preferences = {
-            includeCompletionsForModuleExports = false,
-            includeCompletionsWithSnippetText = false,
-          },
-        },
-        javascript = {
-          preferences = {
-            includeCompletionsForModuleExports = false,
-            includeCompletionsWithSnippetText = false,
-          },
-        },
-      },
+    tsgo = {
+      cmd = { M.ts_command() or "tsc", "--lsp", "--stdio" },
     },
     yamlls = {},
   }

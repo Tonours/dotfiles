@@ -146,8 +146,7 @@ print_success "Editor packages installed"
 print_step "Installing editor npm tools..."
 
 if npm install -g \
-  typescript \
-  typescript-language-server \
+  typescript@7 \
   prettier \
   eslint \
   intelephense \

@@ -60,6 +60,15 @@ local function executable_line(name, opts)
   return line(required and "FAIL" or "WARN", name, "missing")
 end
 
+local function ts_server_line()
+  local command, reason = lsp.ts_command()
+  if command then
+    return line("PASS", "ts-server", command)
+  end
+
+  return line("WARN", "ts-server", reason)
+end
+
 local function path_line(label, path, opts)
   local options = opts or {}
   local required = options.required ~= false
@@ -145,7 +154,7 @@ function M.lines(cwd)
     executable_line("node"),
     executable_line("bun", { candidates = { "~/.bun/bin/bun" } }),
     executable_line("copilot-ls", { command = lsp.server_command("copilot") }),
-    executable_line("ts-ls", { command = lsp.server_command("ts_ls"), required = false }),
+    ts_server_line(),
     executable_line("lua-ls", { command = lsp.server_command("lua_ls"), required = false }),
     executable_line("tailwind-ls", { command = lsp.server_command("tailwindcss"), required = false }),
     executable_line("ember-ls", { command = lsp.server_command("ember"), required = false }),
