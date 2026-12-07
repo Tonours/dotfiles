@@ -12,7 +12,7 @@ export XDG_STATE_HOME="$sandbox/state" XDG_DATA_HOME="$sandbox/data" XDG_CACHE_H
 status=0
 for spec in tests/*_spec.lua; do
   printf '== %s\n' "$spec"
-  if ! nvim --headless --cmd "set rtp^=$PWD" -l "$spec"; then
+  if ! nvim --headless --cmd "lua vim.opt.rtp:prepend(vim.fn.getcwd())" -l "$spec"; then
     status=1
   fi
 done

@@ -15,6 +15,7 @@ done
 for name in brew apt dnf pacman npm curl fc-cache unzip tar install lazygit; do
   cat >"$work/bin/$name" <<'STUB'
 #!/usr/bin/env bash
+shopt -s extglob
 call="$(basename "$0") $*"
 printf '%s\n' "$call" >>"$STUB_LOG"
 [[ "$call" == "curl -s https://api.github.com/"* ]] && printf '"tag_name": "v0.1.0"\n'
@@ -56,12 +57,14 @@ check() {
 has_out() { [[ "$out" == *"$1"* ]]; }
 has_call() { grep -qF -- "$1" <<<"$log"; }
 
-declare -A main_call=(
-  [mac]="brew install neovim*"
-  [debian]="apt install -y wget*"
-  [redhat]="dnf install -y neovim*"
-  [arch]="pacman -S --needed*"
-)
+main_call() {
+  case "$1" in
+    mac) printf '%s' "brew install neovim*" ;;
+    debian) printf '%s' "apt install -y wget*" ;;
+    redhat) printf '%s' "dnf install -y neovim*" ;;
+    arch) printf '%s' "pacman -S --needed*" ;;
+  esac
+}
 
 for os in mac debian redhat arch; do
   printf '%s\n' "$os"
@@ -72,7 +75,7 @@ for os in mac debian redhat arch; do
   check "typescript 7 from npm" has_call "npm install -g typescript@7 prettier"
   check "no typescript-language-server" bash -c '! grep -q typescript-language-server <<<"$0"' "$log"
 
-  run "$os" "${main_call[$os]}"
+  run "$os" "$(main_call "$os")"
   check "main failure exits 1" test "$status" -eq 1
   check "main failure has no success line" bash -c '[[ "$0" != *"Editor packages installed"* ]]' "$out"
   check "npm still runs after main failure" has_call "npm install -g"
