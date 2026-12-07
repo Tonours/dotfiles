@@ -38,13 +38,8 @@ return {
       local waiting_buffers = {}
 
       local function missing_parsers(parsers)
-        local installed = {}
-        for _, parser in ipairs(treesitter.get_installed("parsers")) do
-          installed[parser] = true
-        end
-
         return vim.tbl_filter(function(parser)
-          return not installed[parser]
+          return #vim.api.nvim_get_runtime_file("parser/" .. parser .. ".so", false) == 0
         end, parsers)
       end
 
@@ -130,7 +125,10 @@ return {
             return
           end
 
-          vim.treesitter.stop(args.buf)
+          local active = vim.treesitter.highlighter.active[args.buf]
+          if active and active.tree:lang() ~= parsers[1] then
+            vim.treesitter.stop(args.buf)
+          end
           install_missing_parsers(parsers, args.buf)
         end,
       })
