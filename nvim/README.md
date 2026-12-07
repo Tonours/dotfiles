@@ -52,7 +52,8 @@ Quick ref: `nvim/CHEATSHEET.md`
 
 - Neovim is the **code** editing surface. Agent orchestration lives outside the editor (fleet). Diff product review can use Hunk as an external CLI/tmux pane when needed — it is not an in-nvim cockpit.
 - Buffers, `bufferline`, the right sidebar, and Telescope are the default navigation model.
-- Target Neovim version is `0.12.2+`.
+- Target Neovim version is `0.12.2+`. `scripts/install-editor` covers macOS (Homebrew; Tree-sitter parsers need the Xcode Command Line Tools for `make` and a C compiler) and Arch. Debian stable (Neovim 0.10) and Fedora 43 (0.11) ship an older Neovim and no `tree-sitter-cli` package: install both by hand there.
+- Tests: `nvim/tests/run` runs every spec headless and exits non-zero on failure.
 - `:EtabliDoctor` checks the dotfiles config root separately from the current project root, so link checks remain valid from any repo.
 - LSP startup is guarded by executable checks; missing optional fullstack servers are reported as `WARN` by `:EtabliDoctor` instead of failing on file open.
 - TypeScript uses the native TypeScript 7 server (`tsc --lsp --stdio`, `npm i -g typescript@7`); its diagnostics can differ from a project still on TypeScript 6. A `tsc` older than 7 first on `PATH` disables the server and `:EtabliDoctor` says why. Putting `tsrs` (Rust port) on `PATH` selects it instead (opt-in).

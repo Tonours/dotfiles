@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# test-install-editor — runs scripts/install-editor against stubbed package managers.
+# Usage: scripts/test-install-editor
+set -euo pipefail
+
+script="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/install-editor"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+mkdir -p "$work/bin" "$work/sys"
+for tool in bash env basename dirname mkdir ln rm sed grep cat sleep; do
+  ln -s "$(command -v "$tool")" "$work/sys/$tool"
+done
+for name in brew apt dnf pacman npm curl fc-cache unzip tar install lazygit; do
+  cat >"$work/bin/$name" <<'STUB'
+#!/usr/bin/env bash
+call="$(basename "$0") $*"
+printf '%s\n' "$call" >>"$STUB_LOG"
+[[ "$call" == "curl -s https://api.github.com/"* ]] && printf '"tag_name": "v0.1.0"\n'
+# shellcheck disable=SC2053
+[[ -n "${FAIL_ON:-}" && "$call" == $FAIL_ON ]] && exit 2
+exit 0
+STUB
+  chmod +x "$work/bin/$name"
+done
+printf '#!/usr/bin/env bash\nexec "$@"\n' >"$work/bin/sudo"
+chmod +x "$work/bin/sudo"
+
+# run OS FAIL_ON → sets status, out, log
+run() {
+  local home="$work/home-$1-${2:-ok}"
+  mkdir -p "$home/.local/share/fonts"
+  touch "$home/.local/share/fonts/CaskaydiaMonoNerdFont-Regular.ttf"
+  : >"$work/log"
+  set +e
+  out="$(env -i HOME="$home" PATH="$work/bin:$work/sys" STUB_LOG="$work/log" FAIL_ON="${2:-}" \
+    INSTALL_EDITOR_OS="$1" "$work/sys/bash" "$script" 2>&1)"
+  status=$?
+  set -e
+  log="$(cat "$work/log")"
+}
+
+check() {
+  local label="$1"
+  shift
+  if "$@"; then
+    printf '  ok   %s\n' "$label"
+  else
+    printf '  FAIL %s\n' "$label"
+    printf '%s\n' "$out" | sed 's/^/       | /'
+    failures=$((failures + 1))
+  fi
+}
+
+has_out() { [[ "$out" == *"$1"* ]]; }
+has_call() { grep -qF -- "$1" <<<"$log"; }
+
+declare -A main_call=(
+  [mac]="brew install neovim*"
+  [debian]="apt install -y wget*"
+  [redhat]="dnf install -y neovim*"
+  [arch]="pacman -S --needed*"
+)
+
+for os in mac debian redhat arch; do
+  printf '%s\n' "$os"
+
+  run "$os"
+  check "success exits 0" test "$status" -eq 0
+  check "success line printed" has_out "Editor packages installed"
+  check "typescript 7 from npm" has_call "npm install -g typescript@7 prettier"
+  check "no typescript-language-server" bash -c '! grep -q typescript-language-server <<<"$0"' "$log"
+
+  run "$os" "${main_call[$os]}"
+  check "main failure exits 1" test "$status" -eq 1
+  check "main failure has no success line" bash -c '[[ "$0" != *"Editor packages installed"* ]]' "$out"
+  check "npm still runs after main failure" has_call "npm install -g"
+
+  run "$os" "npm install -g*"
+  check "npm failure exits 1" test "$status" -eq 1
+done
+
+printf 'packages\n'
+run arch
+check "pacman without -y" bash -c '! grep -q "pacman -Sy" <<<"$0"' "$log"
+check "tree-sitter-cli on arch" has_call "tree-sitter-cli"
+run mac
+check "tree-sitter-cli on mac" has_call "tree-sitter-cli"
+run debian "apt update"
+check "apt update failure exits non-zero" test "$status" -ne 0
+check "apt update failure has no success line" bash -c '[[ "$0" != *"Editor packages installed"* ]]' "$out"
+
+rm "$work/bin/lazygit"
+run debian "tar *"
+check "lazygit tar failure aborts before npm" bash -c '[[ "$0" -ne 0 ]] && ! grep -q "^npm install" <<<"$1"' "$status" "$log"
+
+if [[ "$failures" -gt 0 ]]; then
+  printf '%d check(s) failed\n' "$failures"
+  exit 1
+fi
+printf 'all checks passed\n'

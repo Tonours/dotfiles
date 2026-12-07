@@ -2,6 +2,8 @@
 # install-editor — editor toolchain for this repo's Neovim, tmux and Ghostty config.
 # Run after etabli's scripts/install.sh (it provides brew, git, ripgrep, fd, jq, Node).
 # Usage: scripts/install-editor
+# Exits 1 when the main package install or the npm install failed.
+# INSTALL_EDITOR_OS (mac|debian|redhat|arch) overrides OS detection.
 set -euo pipefail
 
 NERD_FONT_VERSION="v3.4.0"
@@ -54,8 +56,10 @@ link_npm_global_binary() {
   print_success "$binary linked into ~/.local/bin"
 }
 
-OS="unknown"
-if [[ "$OSTYPE" == "darwin"* ]]; then
+OS="${INSTALL_EDITOR_OS:-unknown}"
+if [[ "$OS" != "unknown" ]]; then
+  :
+elif [[ "$OSTYPE" == "darwin"* ]]; then
   OS="mac"
 elif [[ -f /etc/debian_version ]]; then
   OS="debian"
@@ -85,8 +89,11 @@ done
 
 print_step "Installing editor packages..."
 
+packages_ok=1
+
 if [[ "$OS" == "mac" ]]; then
-  brew install neovim tmux fzf lazygit mosh lua-language-server || {
+  brew install neovim tmux fzf lazygit mosh lua-language-server tree-sitter-cli || {
+    packages_ok=0
     print_warning "Some brew packages may have failed"
   }
   brew upgrade neovim 2>/dev/null || true
@@ -97,6 +104,7 @@ if [[ "$OS" == "mac" ]]; then
 elif [[ "$OS" == "debian" ]]; then
   sudo apt update
   sudo apt install -y wget fzf build-essential make neovim tmux xclip mosh || {
+    packages_ok=0
     print_warning "Some apt packages may have failed"
   }
   sudo apt install -y lua-language-server 2>/dev/null || {
@@ -128,23 +136,28 @@ elif [[ "$OS" == "debian" ]]; then
 
 elif [[ "$OS" == "redhat" ]]; then
   sudo dnf install -y neovim tmux fzf make gcc mosh || {
+    packages_ok=0
     print_warning "Some dnf packages may have failed"
   }
   sudo dnf install -y lua-language-server 2>/dev/null || {
     print_warning "lua-language-server package unavailable from dnf"
   }
 elif [[ "$OS" == "arch" ]]; then
-  sudo pacman -Sy --needed --noconfirm \
+  sudo pacman -S --needed --noconfirm \
     wget fzf base-devel make neovim tmux \
-    wl-clipboard xclip mosh lazygit lua-language-server || {
+    wl-clipboard xclip mosh lazygit lua-language-server tree-sitter-cli || {
+    packages_ok=0
     print_warning "Some pacman packages may have failed"
   }
 fi
 
-print_success "Editor packages installed"
+if [[ "$packages_ok" == 1 ]]; then
+  print_success "Editor packages installed"
+fi
 
 print_step "Installing editor npm tools..."
 
+npm_ok=1
 if npm install -g \
   typescript@7 \
   prettier \
@@ -160,6 +173,7 @@ if npm install -g \
   @tailwindcss/language-server; then
   print_success "Editor npm tools installed"
 else
+  npm_ok=0
   print_warning "Some npm packages may have failed to install"
 fi
 if command -v asdf >/dev/null 2>&1; then
@@ -197,6 +211,11 @@ if [ -f ~/.local/share/fonts/CaskaydiaMonoNerdFont-Regular.ttf ]; then
   print_success "Nerd Font installed"
 else
   print_warning "Nerd Font not installed"
+fi
+
+if [[ "$packages_ok" == 0 || "$npm_ok" == 0 ]]; then
+  print_error "Editor install incomplete: fix the failures above and rerun"
+  exit 1
 fi
 
 printf '\nNext: scripts/fix-links --fix, then nvim (Copilot: :LspCopilotSignIn), tmux (plugins: prefix + I).\n'
