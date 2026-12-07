@@ -1,5 +1,4 @@
 #!/usr/bin/env nvim
---- Run: nvim --headless --cmd "set rtp+=~/work/etabli/nvim" -l ~/work/etabli/nvim/tests/ember_spec.lua
 
 local resolver = require("config.ember.resolver")
 local t = require("tests.helpers")
