@@ -117,6 +117,15 @@ t.describe("prettier detection", function()
     t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(bak, "a.ts")), false, "backup names")
   end)
 
+  t.it("accepts typescript configs and ignores a directory or a broken link", function()
+    local mts = project("mts", { [".prettierrc.mts"] = "export default {}" })
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(mts, "a.ts")), true, ".prettierrc.mts")
+    local odd = project("odd", {})
+    vim.fn.mkdir(vim.fs.joinpath(odd, ".prettierrc"), "p")
+    vim.uv.fs_symlink(vim.fs.joinpath(odd, "absent"), vim.fs.joinpath(odd, "prettier.config.js"))
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(odd, "a.ts")), false, "directory and broken link")
+  end)
+
   t.it("skips invalid, null and scalar manifests", function()
     local dir = project("bad", {
       ["package.json"] = vim.json.encode({ dependencies = { prettier = "^3" } }),
