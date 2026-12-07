@@ -1,6 +1,4 @@
 #!/usr/bin/env nvim
---- Tests for config.lsp: TypeScript server selection.
---- Run: nvim/tests/run
 
 local t = require("tests.helpers")
 local lsp = require("config.lsp")
@@ -17,7 +15,6 @@ local function executable(path)
   vim.uv.fs_chmod(path, 493)
 end
 
--- Fake npm global layout: <prefix>/lib/node_modules/typescript/{bin/tsc,package.json} and <prefix>/bin/tsc -> link.
 local function typescript_install(prefix, version)
   local package_dir = vim.fs.joinpath(prefix, "lib", "node_modules", "typescript")
   executable(vim.fs.joinpath(package_dir, "bin", "tsc"))
@@ -83,6 +80,78 @@ t.describe("TypeScript server selection", function()
 
   t.it("reports unknown servers as unavailable", function()
     t.assert_eq(lsp.server_is_available("not_a_server"), false, "unknown")
+  end)
+end)
+
+t.describe("prettier detection", function()
+  local function project(name, files)
+    local dir = vim.fs.joinpath(root, "prettier", name)
+    for path, content in pairs(files) do
+      write(vim.fs.joinpath(dir, path), content)
+    end
+    return dir
+  end
+
+  t.it("finds a prettier dependency in an ancestor past a manifest without prettier", function()
+    local dir = project("mono", {
+      ["package.json"] = vim.json.encode({ devDependencies = { prettier = "^3" } }),
+      ["pkg/package.json"] = vim.json.encode({ name = "pkg" }),
+    })
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(dir, "pkg", "a.ts")), true, "ancestor dependency")
+  end)
+
+  t.it("finds a package.json prettier key", function()
+    local dir = project("key", { ["package.json"] = vim.json.encode({ prettier = { semi = false } }) })
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(dir, "a.ts")), true, "prettier key")
+  end)
+
+  t.it("finds a prettier config file", function()
+    local rc = project("rc", { [".prettierrc.json"] = "{}" })
+    local cfg = project("cfg", { ["prettier.config.mjs"] = "export default {}" })
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(rc, "a.ts")), true, ".prettierrc")
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(cfg, "a.ts")), true, "prettier.config")
+  end)
+
+  t.it("skips invalid, null and scalar manifests", function()
+    local dir = project("bad", {
+      ["package.json"] = vim.json.encode({ dependencies = { prettier = "^3" } }),
+      ["null/package.json"] = "null",
+      ["scalar/package.json"] = vim.json.encode({ dependencies = "prettier", devDependencies = vim.NIL }),
+      ["broken/package.json"] = "{ not json",
+    })
+    for _, sub in ipairs({ "null", "scalar", "broken" }) do
+      t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(dir, sub, "a.ts")), true, sub)
+    end
+  end)
+
+  t.it("returns false without any marker and for unnamed buffers", function()
+    local dir = project("plain", { ["package.json"] = vim.json.encode({ devDependencies = { eslint = "^9" } }) })
+    t.assert_eq(lsp.uses_prettier(vim.fs.joinpath(dir, "b.ts")), false, "no prettier")
+    t.assert_eq(lsp.uses_prettier(""), false, "unnamed")
+  end)
+end)
+
+t.describe("prettier formatters", function()
+  local dir = vim.fs.joinpath(root, "prettier", "fts")
+  write(vim.fs.joinpath(dir, "package.json"), vim.json.encode({ devDependencies = { prettier = "^3" } }))
+
+  local function formatters(file, filetype)
+    local buf = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_buf_set_name(buf, vim.fs.joinpath(dir, file))
+    vim.bo[buf].filetype = filetype
+    local result = lsp.prettier_formatters(buf)
+    vim.api.nvim_buf_delete(buf, { force = true })
+    return table.concat(result, ",")
+  end
+
+  t.it("selects prettier for its filetypes in a prettier project", function()
+    t.assert_eq(formatters("a.ts", "typescript"), "prettier", "typescript")
+    t.assert_eq(formatters("a.hbs", "html.handlebars"), "prettier", "html.handlebars")
+  end)
+
+  t.it("keeps compound glimmer filetypes out", function()
+    t.assert_eq(formatters("a.gts", "typescript.glimmer"), "", "typescript.glimmer")
+    t.assert_eq(formatters("a.gjs", "javascript.glimmer"), "", "javascript.glimmer")
   end)
 end)
 

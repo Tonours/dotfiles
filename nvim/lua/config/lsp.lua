@@ -119,6 +119,65 @@ function M.server_command(name)
   return server_commands[name]
 end
 
+local function manifest_has_prettier(path)
+  local ok_read, lines = pcall(vim.fn.readfile, path)
+  if not ok_read then
+    return false
+  end
+
+  local ok_decode, manifest = pcall(vim.json.decode, table.concat(lines, "\n"), { luanil = { object = true } })
+  if not ok_decode or type(manifest) ~= "table" then
+    return false
+  end
+  if manifest.prettier ~= nil then
+    return true
+  end
+
+  for _, field in ipairs({ "dependencies", "devDependencies" }) do
+    if type(manifest[field]) == "table" and manifest[field].prettier ~= nil then
+      return true
+    end
+  end
+  return false
+end
+
+function M.uses_prettier(path)
+  if path == "" then
+    return false
+  end
+
+  return #vim.fs.find(function(name, dir)
+    if name == "package.json" then
+      return manifest_has_prettier(vim.fs.joinpath(dir, name))
+    end
+    return name:match("^%.prettierrc") ~= nil or name:match("^prettier%.config%.") ~= nil
+  end, { upward = true, path = vim.fs.dirname(path), limit = 1 }) > 0
+end
+
+M.prettier_filetypes = {
+  astro = true,
+  css = true,
+  hbs = true,
+  handlebars = true,
+  html = true,
+  ["html.handlebars"] = true,
+  javascript = true,
+  javascriptreact = true,
+  json = true,
+  jsonc = true,
+  scss = true,
+  typescript = true,
+  typescriptreact = true,
+  yaml = true,
+}
+
+function M.prettier_formatters(bufnr)
+  if M.prettier_filetypes[vim.bo[bufnr].filetype] and M.uses_prettier(vim.api.nvim_buf_get_name(bufnr)) then
+    return { "prettier" }
+  end
+  return {}
+end
+
 function M.server_is_available(name)
   if name == "tsgo" then
     return M.ts_command() ~= nil
