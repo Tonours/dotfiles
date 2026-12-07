@@ -1,16 +1,16 @@
 local parser_by_filetype = {
-  astro = { "astro", "css", "scss", "typescript", "javascript" },
+  astro = { "astro", "css", "scss", "typescript", "javascript", "json" },
   bash = { "bash" },
   css = { "css" },
   graphql = { "graphql" },
-  html = { "html", "css", "javascript" },
+  html = { "html", "css", "javascript", "json" },
   javascript = { "javascript" },
   javascriptreact = { "tsx" },
   ["javascript.glimmer"] = { "glimmer_javascript", "glimmer" },
   json = { "json" },
   lua = { "lua" },
   markdown = { "markdown", "markdown_inline", "html" },
-  php = { "php", "html", "css", "javascript" },
+  php = { "php", "html", "css", "javascript", "json" },
   scss = { "scss" },
   typescript = { "typescript" },
   typescriptreact = { "tsx" },
@@ -102,7 +102,6 @@ return {
 
               if err or installed == false then
                 vim.notify("Tree-sitter parser install failed: " .. tostring(err or "unknown error"), vim.log.levels.WARN)
-                return
               end
 
               restart_waiting_buffers()
@@ -113,9 +112,13 @@ return {
 
       vim.api.nvim_create_autocmd("FileType", {
         group = vim.api.nvim_create_augroup("etabli_treesitter", { clear = true }),
-        pattern = vim.tbl_keys(parser_by_filetype),
         callback = function(args)
-          local parsers = parser_by_filetype[vim.bo[args.buf].filetype]
+          local filetype = vim.bo[args.buf].filetype
+          local parsers = parser_by_filetype[filetype]
+          local active = vim.treesitter.highlighter.active[args.buf]
+          if active and active.tree:lang() ~= (parsers and parsers[1] or vim.treesitter.language.get_lang(filetype)) then
+            vim.treesitter.stop(args.buf)
+          end
           if not parsers or vim.b[args.buf].large_file then
             return
           end
@@ -125,10 +128,6 @@ return {
             return
           end
 
-          local active = vim.treesitter.highlighter.active[args.buf]
-          if active and active.tree:lang() ~= parsers[1] then
-            vim.treesitter.stop(args.buf)
-          end
           install_missing_parsers(parsers, args.buf)
         end,
       })
