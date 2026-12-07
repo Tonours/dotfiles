@@ -94,6 +94,8 @@ check "apt update failure has no success line" bash -c '[[ "$0" != *"Editor pack
 rm "$work/bin/lazygit"
 run debian "tar *"
 check "lazygit tar failure aborts before npm" bash -c '[[ "$0" -ne 0 ]] && ! grep -q "^npm install" <<<"$1"' "$status" "$log"
+run debian "@(apt install -y wget*|tar *)"
+check "main failure then tar failure aborts before npm" bash -c '[[ "$0" -ne 0 ]] && grep -q "^apt install -y wget" <<<"$1" && ! grep -q "^npm install" <<<"$1"' "$status" "$log"
 
 if [[ "$failures" -gt 0 ]]; then
   printf '%d check(s) failed\n' "$failures"
