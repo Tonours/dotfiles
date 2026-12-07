@@ -122,10 +122,6 @@ local function config_root()
   local nvim_root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(module_path)))
   local root = vim.fs.dirname(nvim_root)
 
-  if uv.fs_stat(root .. "/pi/models.json") and uv.fs_stat(root .. "/nvim/init.lua") then
-    return root
-  end
-
   local git_marker = vim.fs.find(".git", {
     path = nvim_root,
     upward = true,
@@ -164,17 +160,6 @@ function M.lines(cwd)
     symlink_line("nvim-config", "~/.config/nvim", dotfiles_root .. "/nvim"),
     symlink_line("tmux-config", "~/.tmux.conf", dotfiles_root .. "/tmux.conf"),
     symlink_line("ghostty", "~/.config/ghostty/config", dotfiles_root .. "/ghostty/config"),
-    symlink_line("pi-agents", "~/.pi/agent/AGENTS.md", dotfiles_root .. "/pi/AGENTS.md"),
-    symlink_line("pi-extensions", "~/.pi/agent/extensions", dotfiles_root .. "/pi/extensions"),
-    symlink_line("pi-models", "~/.pi/agent/models.json", dotfiles_root .. "/pi/models.json"),
-    symlink_line("pi-settings", "~/.pi/settings.json", dotfiles_root .. "/pi/settings.json"),
-    symlink_line("pi-themes", "~/.pi/themes", dotfiles_root .. "/pi/themes"),
-    symlink_line("claude-md", "~/.claude/CLAUDE.md", dotfiles_root .. "/claude/CLAUDE.md"),
-    symlink_line("claude-plan", "~/.claude/PLAN_TEMPLATE.md", dotfiles_root .. "/PLAN_TEMPLATE.md"),
-    symlink_line("pi-plan", "~/.pi/agent/PLAN_TEMPLATE.md", dotfiles_root .. "/PLAN_TEMPLATE.md"),
-    symlink_line("agents-plan", "~/.agents/PLAN_TEMPLATE.md", dotfiles_root .. "/PLAN_TEMPLATE.md"),
-    symlink_line("claude-rubric", "~/.claude/review-rubric.md", dotfiles_root .. "/workflow/review-rubric.md"),
-    symlink_line("claude-review", "~/.claude/commands/review.md", dotfiles_root .. "/claude/scopes/shared/commands/review.md"),
     "",
   }
 

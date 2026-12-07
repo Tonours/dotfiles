@@ -184,7 +184,7 @@ map("n", "<leader>pl", function()
   require("config.projects").load_session()
 end, vim.tbl_extend("force", opts, { desc = "Load project session" }))
 map("n", "<leader>pi", function()
-  require("config.project_runtime").project_info()
+  require("config.projects").project_info()
 end, vim.tbl_extend("force", opts, { desc = "Project info" }))
 
 map("n", "<leader>bn", "<cmd>bnext<cr>", vim.tbl_extend("force", opts, { desc = "Next buffer" }))

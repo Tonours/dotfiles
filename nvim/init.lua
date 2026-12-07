@@ -26,8 +26,8 @@ lazy_cmd("CopilotStatus", "config.copilot", "status", { desc = "Show native Copi
 lazy_cmd("CopilotEnable", "config.copilot", "enable_command", { desc = "Enable Copilot inline completion for the current cwd" })
 lazy_cmd("CopilotDisable", "config.copilot", "disable_command", { desc = "Disable Copilot inline completion for the current cwd" })
 lazy_cmd("CopilotToggle", "config.copilot", "toggle", { desc = "Toggle Copilot inline completion for the current cwd" })
-lazy_cmd("ProjectInfo", "config.project_runtime", "project_info", {})
-lazy_cmd("PI", "config.project_runtime", "project_info", {})
+lazy_cmd("ProjectInfo", "config.projects", "project_info", {})
+lazy_cmd("PI", "config.projects", "project_info", {})
 
 -- Priority 1: keymaps needed for immediate editing
 vim.schedule(function()
@@ -39,7 +39,6 @@ vim.api.nvim_create_autocmd("User", {
   once = true,
   callback = function()
     require("config.projects").setup()
-    require("config.project_runtime").setup()
   end,
 })
 
