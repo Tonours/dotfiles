@@ -5,6 +5,10 @@ set -uo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 
+sandbox="$(mktemp -d)"
+trap 'rm -rf "$sandbox"' EXIT
+export XDG_STATE_HOME="$sandbox/state" XDG_DATA_HOME="$sandbox/data" XDG_CACHE_HOME="$sandbox/cache"
+
 status=0
 for spec in tests/*_spec.lua; do
   printf '== %s\n' "$spec"

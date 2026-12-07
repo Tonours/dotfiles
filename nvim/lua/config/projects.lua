@@ -2,27 +2,6 @@ local M = {}
 
 local state_file = require("config.state_file")
 
--- Cache for normalized paths to avoid repeated filesystem calls
-local normalize_cache = {}
-local normalize_cache_size = 0
-local normalize_cache_max = 1000
-
-local function cached_normalize(path)
-  if normalize_cache[path] then
-    return normalize_cache[path]
-  end
-
-  local result = vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
-
-  -- Limit cache size to prevent memory bloat
-  if normalize_cache_size < normalize_cache_max then
-    normalize_cache[path] = result
-    normalize_cache_size = normalize_cache_size + 1
-  end
-
-  return result
-end
-
 local markers = {
   ".git",
   "package.json",
@@ -35,11 +14,6 @@ local state_dir = vim.fn.stdpath("state") .. "/etabli"
 local projects_file = state_dir .. "/projects.json"
 local sessions_dir = state_dir .. "/sessions"
 
--- Cache for projects list to avoid repeated file reads
-local projects_cache = nil
-local projects_cache_time = 0
-local projects_cache_ttl = 3000 -- 3 seconds cache TTL (reduced from 5s)
-
 local function ensure_dirs()
   vim.fn.mkdir(state_dir, "p")
   vim.fn.mkdir(sessions_dir, "p")
@@ -50,7 +24,7 @@ local function path_exists(path)
 end
 
 local function normalize(path)
-  return cached_normalize(path)
+  return vim.fs.normalize(vim.fn.fnamemodify(path, ":p"))
 end
 
 local function session_path(root)
@@ -73,12 +47,6 @@ local function should_track(root)
 end
 
 local function read_projects()
-  -- Check cache first
-  local now = vim.loop.now()
-  if projects_cache and (now - projects_cache_time) < projects_cache_ttl then
-    return vim.deepcopy(projects_cache)
-  end
-
   if vim.fn.filereadable(projects_file) ~= 1 then
     return {}
   end
@@ -93,11 +61,7 @@ local function read_projects()
     return {}
   end
 
-  -- Update cache
-  projects_cache = decoded
-  projects_cache_time = now
-
-  return vim.deepcopy(decoded)
+  return decoded
 end
 
 local function write_projects(projects)
@@ -108,41 +72,16 @@ local function write_projects(projects)
     return false
   end
 
-  -- Invalidate cache on write
-  projects_cache = nil
-  projects_cache_time = 0
   return true
 end
 
--- Track modified buffer count for faster checks
-local modified_count = 0
-local modified_count_valid = false
-
-local function update_modified_count()
-  if modified_count_valid then
-    return modified_count
-  end
-
-  local count = 0
+local function is_modified()
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_is_loaded(buf) and vim.bo[buf].modified then
-      count = count + 1
+      return true
     end
   end
-  modified_count = count
-  modified_count_valid = true
-  return count
-end
-
--- Invalidate modified count on buffer changes
-vim.api.nvim_create_autocmd({ "BufModifiedSet", "BufAdd", "BufDelete" }, {
-  callback = function()
-    modified_count_valid = false
-  end,
-})
-
-local function is_modified()
-  return update_modified_count() > 0
+  return false
 end
 
 local function detect_root(path)
