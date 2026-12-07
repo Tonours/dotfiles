@@ -239,7 +239,6 @@ local function save_session_file(root, notify)
   ensure_dirs()
   M.track(project_root)
   vim.cmd("silent! mksession! " .. vim.fn.fnameescape(target))
-  require("config.project_runtime").clear_dirty(project_root)
 
   if notify then
     vim.notify("Project session saved", vim.log.levels.INFO)
@@ -314,6 +313,17 @@ end
 
 function M.session_exists(root)
   return vim.fn.filereadable(session_path(root or M.current_root())) == 1
+end
+
+function M.project_info()
+  local root = M.current_root()
+  local lines = {
+    "Project:     " .. vim.fn.fnamemodify(root, ":t"),
+    "CWD:         " .. root,
+    "Buffer root: " .. (M.buffer_root() or "none"),
+    "Session:     " .. (M.session_exists(root) and "exists" or "none"),
+  }
+  vim.notify(table.concat(lines, "\n"), vim.log.levels.INFO, { title = "ProjectInfo" })
 end
 
 function M.list_projects()

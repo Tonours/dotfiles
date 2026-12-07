@@ -74,7 +74,7 @@ Leader: `<Space>`
 
 ## Tip
 
-- Neovim is a code editor, not an agent or review cockpit. Use Pi/Claude/workflow outside nvim; optional product diff review via Hunk CLI/tmux.
+- Neovim is a code editor, not an agent or review cockpit. Use fleet outside nvim; optional product diff review via Hunk CLI/tmux.
 - Theme is Catppuccin Mocha (aligned with Ghostty + tmux).
 - Copilot runs through Neovim's native LSP inline completion, not as an `nvim-cmp` source.
 - `Tab` first accepts a visible Copilot inline suggestion, then falls back to completion or a literal tab.
