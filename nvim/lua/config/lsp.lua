@@ -130,6 +130,9 @@ local prettier_configs = {
   [".prettierrc.js"] = true,
   [".prettierrc.cjs"] = true,
   [".prettierrc.mjs"] = true,
+  [".prettierrc.ts"] = true,
+  [".prettierrc.cts"] = true,
+  [".prettierrc.mts"] = true,
   ["prettier.config.js"] = true,
   ["prettier.config.cjs"] = true,
   ["prettier.config.mjs"] = true,
@@ -164,7 +167,11 @@ function M.uses_prettier(path)
     if name == "package.json" then
       return manifest_has_prettier(vim.fs.joinpath(dir, name))
     end
-    return prettier_configs[name] == true
+    if not prettier_configs[name] then
+      return false
+    end
+    local stat = vim.uv.fs_stat(vim.fs.joinpath(dir, name))
+    return stat ~= nil and stat.type == "file"
   end, { upward = true, path = vim.fs.dirname(path), limit = 1 }) > 0
 end
 
