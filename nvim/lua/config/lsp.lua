@@ -25,20 +25,27 @@ local server_commands = {
   yamlls = "yaml-language-server",
 }
 
+local function read_json(path)
+  local ok_read, lines = pcall(vim.fn.readfile, path)
+  if not ok_read then
+    return nil
+  end
+
+  local ok_decode, decoded = pcall(vim.json.decode, table.concat(lines, "\n"), { luanil = { object = true } })
+  if not ok_decode or type(decoded) ~= "table" then
+    return nil
+  end
+  return decoded
+end
+
 local function typescript_major(tsc)
   local real = vim.uv.fs_realpath(tsc)
   if not real then
     return nil
   end
 
-  local manifest_path = vim.fs.joinpath(vim.fs.dirname(vim.fs.dirname(real)), "package.json")
-  local ok_read, lines = pcall(vim.fn.readfile, manifest_path)
-  if not ok_read then
-    return nil
-  end
-
-  local ok_decode, manifest = pcall(vim.json.decode, table.concat(lines, "\n"), { luanil = { object = true } })
-  if not ok_decode or type(manifest) ~= "table" or manifest.name ~= "typescript" or type(manifest.version) ~= "string" then
+  local manifest = read_json(vim.fs.joinpath(vim.fs.dirname(vim.fs.dirname(real)), "package.json"))
+  if not manifest or manifest.name ~= "typescript" or type(manifest.version) ~= "string" then
     return nil
   end
 
@@ -65,13 +72,8 @@ function M.ts_command()
 end
 
 local function has_glint_dependency(package_json)
-  local ok_read, lines = pcall(vim.fn.readfile, package_json)
-  if not ok_read then
-    return false
-  end
-
-  local ok_decode, decoded = pcall(vim.json.decode, table.concat(lines, "\n"))
-  if not ok_decode or type(decoded) ~= "table" then
+  local decoded = read_json(package_json)
+  if not decoded then
     return false
   end
 
@@ -119,13 +121,8 @@ function M.server_command(name)
 end
 
 local function manifest_has_prettier(path)
-  local ok_read, lines = pcall(vim.fn.readfile, path)
-  if not ok_read then
-    return false
-  end
-
-  local ok_decode, manifest = pcall(vim.json.decode, table.concat(lines, "\n"), { luanil = { object = true } })
-  if not ok_decode or type(manifest) ~= "table" then
+  local manifest = read_json(path)
+  if not manifest then
     return false
   end
   if manifest.prettier ~= nil then
