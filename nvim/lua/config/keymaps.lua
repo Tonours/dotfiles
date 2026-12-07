@@ -189,14 +189,6 @@ end, vim.tbl_extend("force", opts, { desc = "Project info" }))
 
 map("n", "<leader>bn", "<cmd>bnext<cr>", vim.tbl_extend("force", opts, { desc = "Next buffer" }))
 map("n", "<leader>bp", "<cmd>bprevious<cr>", vim.tbl_extend("force", opts, { desc = "Previous buffer" }))
-map("n", "<leader>bd", function()
-  vim.schedule(function()
-    local bufremove = lazy_require("mini.bufremove", "mini.bufremove")
-    if bufremove then
-      bufremove.delete(0, false)
-    end
-  end)
-end, vim.tbl_extend("force", opts, { desc = "Delete buffer" }))
 
 map("n", "<leader>ss", function()
   local ts = load_telescope_modules()
