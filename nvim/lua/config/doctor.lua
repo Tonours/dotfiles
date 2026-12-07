@@ -3,6 +3,7 @@ local M = {}
 local lsp = require("config.lsp")
 
 local min_nvim = { 0, 12, 2 }
+local min_tree_sitter = { 0, 26, 1 }
 local uv = vim.uv or vim.loop
 
 local function line(status, label, message)
@@ -58,6 +59,22 @@ local function executable_line(name, opts)
   end
 
   return line(required and "FAIL" or "WARN", name, "missing")
+end
+
+local function tree_sitter_line()
+  if vim.fn.executable("tree-sitter") ~= 1 then
+    return line("WARN", "tree-sitter", "missing (parsers cannot be installed)")
+  end
+
+  local output = vim.system({ "tree-sitter", "--version" }, { text = true }):wait().stdout or ""
+  local major, minor, patch = output:match("(%d+)%.(%d+)%.(%d+)")
+  local current = { tonumber(major) or 0, tonumber(minor) or 0, tonumber(patch) or 0 }
+  local label = table.concat(current, ".")
+  if version_at_least(current, min_tree_sitter) then
+    return line("PASS", "tree-sitter", label)
+  end
+
+  return line("WARN", "tree-sitter", string.format("%s < %s", label, table.concat(min_tree_sitter, ".")))
 end
 
 local function ts_server_line()
@@ -152,6 +169,7 @@ function M.lines(cwd)
     executable_line("rg"),
     executable_line("fd"),
     executable_line("node"),
+    tree_sitter_line(),
     executable_line("bun", { candidates = { "~/.bun/bin/bun" } }),
     executable_line("copilot-ls", { command = lsp.server_command("copilot") }),
     ts_server_line(),
