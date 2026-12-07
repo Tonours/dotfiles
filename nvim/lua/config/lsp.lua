@@ -113,7 +113,6 @@ local function glint_root_dir(bufnr, on_dir)
   end
 end
 
-M.glint_root_dir = glint_root_dir
 
 function M.server_command(name)
   return server_commands[name]
@@ -214,7 +213,13 @@ function M.servers()
     ember = {
       filetypes = { "hbs", "handlebars", "html.handlebars", "javascript.glimmer", "typescript.glimmer" },
     },
+    glint = {
+      root_dir = glint_root_dir,
+    },
     html = {},
+    intelephense = {
+      cmd = { "intelephense", "--stdio" },
+    },
     jsonls = {},
     lua_ls = {
       settings = {

@@ -18,20 +18,6 @@ local function setup_servers()
     ::continue::
   end
 
-  if lsp.server_is_available("glint") then
-    vim.lsp.config("glint", {
-      root_dir = lsp.glint_root_dir,
-    })
-    vim.lsp.enable("glint")
-  end
-
-  if lsp.server_is_available("intelephense") then
-    vim.lsp.config("intelephense", {
-      cmd = { "intelephense", "--stdio" },
-    })
-    vim.lsp.enable("intelephense")
-  end
-
   lsp.setup_keymaps()
 end
 
